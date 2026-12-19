@@ -1,13 +1,24 @@
-
 import { defineConfig } from 'wxt';
 import angular from '@analogjs/vite-plugin-angular';
 
+function createAngularPlugins() {
+    return angular({
+        tsconfig: './tsconfig.app.json',
+        compilation: 'ngtsc',
+    });
+}
+
 export default defineConfig({
-    vite: () => ({
-        plugins: [
-            angular({
-                disableTypeChecking: false,
-            }),
-        ],
-    }),
+    hooks: {
+        'vite:build:extendConfig': (entrypoints, viteConfig) => {
+            if (entrypoints.some((entry) => entry.type === 'popup')) {
+                viteConfig.plugins ??= [];
+                viteConfig.plugins.unshift(...createAngularPlugins());
+            }
+        },
+        'vite:devServer:extendConfig': (viteConfig) => {
+            viteConfig.plugins ??= [];
+            viteConfig.plugins.unshift(...createAngularPlugins());
+        },
+    },
 });
