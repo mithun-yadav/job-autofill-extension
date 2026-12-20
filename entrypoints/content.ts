@@ -1,6 +1,14 @@
+
+import { registerContentMessageHandlers } from '../src/core/messaging/content-message.handler';
+
 export default defineContentScript({
-  matches: ['https://example.com/*'],
+  matches: ['<all_urls>'],
+
   main() {
-    console.log('Hello content.');
+    registerContentMessageHandlers();
+
+    console.log('[Job Autofill] Content script initialized', {
+      url: window.location.href,
+    });
   },
 });

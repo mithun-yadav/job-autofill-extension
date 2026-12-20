@@ -1,3 +1,8 @@
+
+import { registerMessageHandlers } from '../src/core/messaging/message.handler';
+
 export default defineBackground(() => {
-  console.log('Hello background!', { id: browser.runtime.id });
+  registerMessageHandlers();
+
+  console.log('Job Autofill background service initialized');
 });
