@@ -13,6 +13,7 @@ import {
   createProfile,
   getProfile,
   updateProfile,
+  deleteProfile,
 } from '../features/profile/profile-message.service';
 
 @Component({
@@ -63,6 +64,15 @@ import {
                             (click)="startAutofill()"
                         >
                             Start Autofill
+                        </button>
+
+                        <button
+                            type="button"
+                            class="danger"
+                            [disabled]="savingProfile()"
+                            (click)="confirmDelete.set(true)"
+                        >
+                            Delete Profile
                         </button>
                     } @else {
                         <h2>Edit Your Profile</h2>
@@ -166,6 +176,33 @@ import {
                             </div>
                         </form>
                     }
+
+                    @if (confirmDelete()) {
+    <div class="delete-confirmation">
+        <p>
+            Are you sure you want to delete your profile?
+            This action cannot be undone.
+        </p>
+
+        <button
+            type="button"
+            class="danger"
+            [disabled]="savingProfile()"
+            (click)="onDeleteProfile()"
+        >
+            {{ savingProfile() ? 'Deleting...' : 'Yes, Delete Profile' }}
+        </button>
+
+        <button
+            type="button"
+            class="secondary"
+            [disabled]="savingProfile()"
+            (click)="confirmDelete.set(false)"
+        >
+            Cancel
+        </button>
+    </div>
+}
                 </section>
             } @else {
                 <section>
@@ -340,12 +377,29 @@ import {
             margin-top: 12px;
             font-size: 13px;
         }
+            button.danger {
+    background: #dc2626;
+}
+
+.delete-confirmation {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid #fca5a5;
+    border-radius: 6px;
+    background: #fef2f2;
+}
+
+.delete-confirmation p {
+    color: #991b1b;
+    font-size: 13px;
+}
     `,
 })
 export class AppComponent implements OnInit {
   loadingProfile = signal(true);
   savingProfile = signal(false);
   editing = signal(false);
+  confirmDelete = signal(false);
 
   profile = signal<UserProfile | null>(null);
   message = signal('');
@@ -384,6 +438,7 @@ export class AppComponent implements OnInit {
       const response = await getProfile();
 
       if (!response.success) {
+        console.error('[Profile Debug] Failed to load profile:', response.error);
         this.message.set(response.error);
         return;
       }
@@ -442,6 +497,31 @@ export class AppComponent implements OnInit {
 
     this.editing.set(true);
     this.message.set('');
+  }
+
+  async onDeleteProfile(): Promise<void> {
+    this.savingProfile.set(true);
+    this.message.set('');
+
+    try {
+      const response = await deleteProfile();
+
+      if (!response.success) {
+        this.message.set(response.error);
+        return;
+      }
+
+      this.profile.set(null);
+      this.confirmDelete.set(false);
+      this.editing.set(false);
+      this.editForm = {};
+
+      this.message.set('Profile deleted successfully.');
+    } catch {
+      this.message.set('Unable to delete profile.');
+    } finally {
+      this.savingProfile.set(false);
+    }
   }
 
   cancelEditing(): void {

@@ -41,6 +41,8 @@ export function registerProfileMessageHandlers(): void {
 
     chrome.runtime.onMessage.addListener(
         (message: unknown, sender, sendResponse) => {
+            console.log('[Background] Received message:', message);
+
             if (sender.tab) {
                 return false;
             }
@@ -48,8 +50,7 @@ export function registerProfileMessageHandlers(): void {
             if (
                 typeof message !== 'object' ||
                 message === null ||
-                !('type' in message) ||
-                !('payload' in message)
+                !('type' in message)
             ) {
                 return false;
             }
@@ -57,6 +58,7 @@ export function registerProfileMessageHandlers(): void {
             const request = message as ProfileRequest;
 
             if (request.type === 'GET_PROFILE') {
+                console.log('[Background] Handling GET_PROFILE');
                 if (request.payload !== undefined) {
                     return false;
                 }
@@ -152,6 +154,42 @@ export function registerProfileMessageHandlers(): void {
                 };
 
                 handleUpdateProfile().then(sendResponse);
+
+                return true;
+            }
+
+            if (request.type === 'DELETE_PROFILE') {
+                if (request.payload !== undefined) {
+                    sendResponse({
+                        success: false,
+                        error: 'Invalid delete profile request',
+                    });
+
+                    return false;
+                }
+
+                const handleDeleteProfile = async (): Promise<
+                    ProfileResponseFor<'DELETE_PROFILE'>
+                > => {
+                    try {
+                        await profileService.deleteProfile();
+
+                        return {
+                            success: true,
+                            data: undefined,
+                        };
+                    } catch (error: unknown) {
+                        return {
+                            success: false,
+                            error:
+                                error instanceof Error
+                                    ? error.message
+                                    : 'Failed to delete profile',
+                        };
+                    }
+                };
+
+                handleDeleteProfile().then(sendResponse);
 
                 return true;
             }

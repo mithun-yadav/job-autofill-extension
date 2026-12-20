@@ -81,3 +81,25 @@ export async function updateProfile(
         };
     }
 }
+
+export async function deleteProfile(): Promise<ProfileResponseFor<'DELETE_PROFILE'>> {
+    try {
+        const response = await chrome.runtime.sendMessage({
+            type: 'DELETE_PROFILE',
+            payload: undefined,
+        });
+
+        if (!response) {
+            throw new Error('No response received from background service');
+        }
+
+        return response as ProfileResponseFor<'DELETE_PROFILE'>;
+    } catch (error: unknown) {
+        return {
+            success: false,
+            error: error instanceof Error
+                ? error.message
+                : 'Failed to delete profile',
+        };
+    }
+}
