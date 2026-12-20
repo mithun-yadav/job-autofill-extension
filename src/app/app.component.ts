@@ -4,10 +4,12 @@ import type { OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { sendMessage } from '../core/messaging/message.service';
+import type { WorkExperience } from '../core/models/profile.types';
 
 import type { UserProfile } from '../core/models/profile.types';
 import type { CreateProfileInput } from '../features/profile/profile.service';
 import type { ProfileUpdate } from '../features/profile/profile.repository';
+import { WorkExperienceSectionComponent } from '../features/profile/components/work-experience-section.component';
 
 import {
   createProfile,
@@ -19,7 +21,10 @@ import {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FormsModule],
+  imports: [
+    FormsModule,
+    WorkExperienceSectionComponent,
+  ],
   template: `
         <main class="popup">
             <h1>Job Autofill</h1>
@@ -203,6 +208,10 @@ import {
         </button>
     </div>
 }
+    <app-work-experience-section
+    [experiences]="profile()!.workExperience"
+    (experiencesChange)="onWorkExperienceChange($event)"
+/>
                 </section>
             } @else {
                 <section>
@@ -590,6 +599,31 @@ export class AppComponent implements OnInit {
       );
     } catch {
       this.message.set('Unable to communicate with the extension.');
+    }
+  }
+
+  async onWorkExperienceChange(
+    experiences: WorkExperience[],
+  ): Promise<void> {
+    this.savingProfile.set(true);
+    this.message.set('');
+
+    try {
+      const response = await updateProfile({
+        workExperience: experiences,
+      });
+
+      if (!response.success) {
+        this.message.set(response.error);
+        return;
+      }
+
+      this.profile.set(response.data);
+      this.message.set('Work experience saved successfully.');
+    } catch {
+      this.message.set('Unable to save work experience.');
+    } finally {
+      this.savingProfile.set(false);
     }
   }
 }
