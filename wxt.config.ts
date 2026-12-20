@@ -9,6 +9,9 @@ function createAngularPlugins() {
 }
 
 export default defineConfig({
+    manifest: {
+        permissions: ['storage'],
+    },
     hooks: {
         'vite:build:extendConfig': (entrypoints, viteConfig) => {
             if (entrypoints.some((entry) => entry.type === 'popup')) {
