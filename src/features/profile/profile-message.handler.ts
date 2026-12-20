@@ -119,7 +119,98 @@ export function registerProfileMessageHandlers(): void {
                 return true;
             }
 
+
+            if (request.type === 'UPDATE_PROFILE') {
+                if (!isProfileUpdatePayload(request.payload)) {
+                    sendResponse({
+                        success: false,
+                        error: 'Invalid profile update data',
+                    });
+
+                    return false;
+                }
+
+                const handleUpdateProfile = async (): Promise<
+                    ProfileResponseFor<'UPDATE_PROFILE'>
+                > => {
+                    try {
+                        return {
+                            success: true,
+                            data: await profileService.updateProfile(
+                                request.payload,
+                            ),
+                        };
+                    } catch (error: unknown) {
+                        return {
+                            success: false,
+                            error:
+                                error instanceof Error
+                                    ? error.message
+                                    : 'Failed to update profile',
+                        };
+                    }
+                };
+
+                handleUpdateProfile().then(sendResponse);
+
+                return true;
+            }
+
+
             return false;
         },
+    );
+}
+
+
+
+function isProfileUpdatePayload(
+    payload: unknown,
+): payload is import('./profile.repository').ProfileUpdate {
+    if (
+        typeof payload !== 'object' ||
+        payload === null ||
+        Array.isArray(payload)
+    ) {
+        return false;
+    }
+
+    const update = payload as Record<string, unknown>;
+
+    const validPersonal =
+        update.personal === undefined ||
+        (
+            typeof update.personal === 'object' &&
+            update.personal !== null &&
+            !Array.isArray(update.personal) &&
+            Object.values(update.personal).every(
+                (value) => typeof value === 'string',
+            )
+        );
+
+    const validLinks =
+        update.links === undefined ||
+        (
+            typeof update.links === 'object' &&
+            update.links !== null &&
+            !Array.isArray(update.links) &&
+            Object.values(update.links).every(
+                (value) => typeof value === 'string',
+            )
+        );
+
+    const validWorkExperience =
+        update.workExperience === undefined ||
+        Array.isArray(update.workExperience);
+
+    const validEducation =
+        update.education === undefined ||
+        Array.isArray(update.education);
+
+    return (
+        validPersonal &&
+        validLinks &&
+        validWorkExperience &&
+        validEducation
     );
 }

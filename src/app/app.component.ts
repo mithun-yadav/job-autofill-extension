@@ -1,16 +1,19 @@
 
 import { Component, signal } from '@angular/core';
-import type { OnInit as OnInitType } from '@angular/core';
+import type { OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { sendMessage } from '../core/messaging/message.service';
-import {
-  createProfile,
-  getProfile,
-} from '../features/profile/profile-message.service';
 
 import type { UserProfile } from '../core/models/profile.types';
 import type { CreateProfileInput } from '../features/profile/profile.service';
+import type { ProfileUpdate } from '../features/profile/profile.repository';
+
+import {
+  createProfile,
+  getProfile,
+  updateProfile,
+} from '../features/profile/profile-message.service';
 
 @Component({
   selector: 'app-root',
@@ -25,13 +28,144 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
                 <p>Loading profile...</p>
             } @else if (profile()) {
                 <section>
-                    <h2>Your Profile</h2>
-                    <p><strong>Name:</strong> {{ profile()!.personal.fullName }}</p>
-                    <p><strong>Email:</strong> {{ profile()!.personal.email }}</p>
-                    <p><strong>Phone:</strong> {{ profile()!.personal.phone }}</p>
-                    <button type="button" (click)="startAutofill()">
-                        Start Autofill
-                    </button>
+                    @if (!editing()) {
+                        <h2>Your Profile</h2>
+
+                        <p>
+                            <strong>Name:</strong>
+                            {{ profile()!.personal.fullName }}
+                        </p>
+
+                        <p>
+                            <strong>Email:</strong>
+                            {{ profile()!.personal.email }}
+                        </p>
+
+                        <p>
+                            <strong>Phone:</strong>
+                            {{ profile()!.personal.phone || 'Not provided' }}
+                        </p>
+
+                        <p>
+                            <strong>Location:</strong>
+                            {{ profile()!.personal.location || 'Not provided' }}
+                        </p>
+
+                        <button
+                            type="button"
+                            (click)="startEditing()"
+                        >
+                            Edit Profile
+                        </button>
+
+                        <button
+                            type="button"
+                            (click)="startAutofill()"
+                        >
+                            Start Autofill
+                        </button>
+                    } @else {
+                        <h2>Edit Your Profile</h2>
+
+                        <form (ngSubmit)="onUpdateProfile()">
+                            <label>
+                                First Name *
+                                <input
+                                    type="text"
+                                    name="editFirstName"
+                                    [(ngModel)]="editForm.personal!.firstName"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Last Name *
+                                <input
+                                    type="text"
+                                    name="editLastName"
+                                    [(ngModel)]="editForm.personal!.lastName"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Email *
+                                <input
+                                    type="email"
+                                    name="editEmail"
+                                    [(ngModel)]="editForm.personal!.email"
+                                    required
+                                />
+                            </label>
+
+                            <label>
+                                Phone
+                                <input
+                                    type="tel"
+                                    name="editPhone"
+                                    [(ngModel)]="editForm.personal!.phone"
+                                />
+                            </label>
+
+                            <label>
+                                Location
+                                <input
+                                    type="text"
+                                    name="editLocation"
+                                    [(ngModel)]="editForm.personal!.location"
+                                />
+                            </label>
+
+                            <label>
+                                LinkedIn URL
+                                <input
+                                    type="url"
+                                    name="editLinkedin"
+                                    [(ngModel)]="editForm.links!.linkedin"
+                                />
+                            </label>
+
+                            <label>
+                                GitHub URL
+                                <input
+                                    type="url"
+                                    name="editGithub"
+                                    [(ngModel)]="editForm.links!.github"
+                                />
+                            </label>
+
+                            <label>
+                                Portfolio URL
+                                <input
+                                    type="url"
+                                    name="editPortfolio"
+                                    [(ngModel)]="editForm.links!.portfolio"
+                                />
+                            </label>
+
+                            <div class="actions">
+                                <button
+                                    type="submit"
+                                    [disabled]="savingProfile()"
+                                >
+                                    {{
+                                        savingProfile()
+                                            ? 'Saving...'
+                                            : 'Save Changes'
+                                    }}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="secondary"
+                                    [disabled]="savingProfile()"
+                                    (click)="cancelEditing()"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    }
                 </section>
             } @else {
                 <section>
@@ -113,8 +247,15 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
                             />
                         </label>
 
-                        <button type="submit" [disabled]="savingProfile()">
-                            {{ savingProfile() ? 'Saving...' : 'Save Profile' }}
+                        <button
+                            type="submit"
+                            [disabled]="savingProfile()"
+                        >
+                            {{
+                                savingProfile()
+                                    ? 'Saving...'
+                                    : 'Save Profile'
+                            }}
                         </button>
                     </form>
                 </section>
@@ -131,6 +272,7 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
             min-height: 200px;
             padding: 24px;
             font-family: Arial, sans-serif;
+            box-sizing: border-box;
         }
 
         h1 {
@@ -144,6 +286,7 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
 
         p {
             color: #666;
+            overflow-wrap: anywhere;
         }
 
         form {
@@ -161,6 +304,8 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
         }
 
         input {
+            width: 100%;
+            box-sizing: border-box;
             padding: 9px;
             border: 1px solid #ccc;
             border-radius: 5px;
@@ -174,11 +319,21 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
             background: #2563eb;
             color: white;
             cursor: pointer;
+            margin: 4px 4px 4px 0;
         }
 
         button:disabled {
             opacity: 0.6;
             cursor: not-allowed;
+        }
+
+        button.secondary {
+            background: #64748b;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
         }
 
         .message {
@@ -187,9 +342,10 @@ import type { CreateProfileInput } from '../features/profile/profile.service';
         }
     `,
 })
-export class AppComponent implements OnInitType {
+export class AppComponent implements OnInit {
   loadingProfile = signal(true);
   savingProfile = signal(false);
+  editing = signal(false);
 
   profile = signal<UserProfile | null>(null);
   message = signal('');
@@ -214,12 +370,15 @@ export class AppComponent implements OnInitType {
     education: [],
   };
 
+  editForm: ProfileUpdate = {};
+
   ngOnInit(): void {
     void this.loadProfile();
   }
 
   async loadProfile(): Promise<void> {
     this.loadingProfile.set(true);
+    this.message.set('');
 
     try {
       const response = await getProfile();
@@ -264,6 +423,72 @@ export class AppComponent implements OnInitType {
       this.message.set('Profile saved successfully.');
     } catch {
       this.message.set('Unable to save profile.');
+    } finally {
+      this.savingProfile.set(false);
+    }
+  }
+
+  startEditing(): void {
+    const currentProfile = this.profile();
+
+    if (!currentProfile) {
+      return;
+    }
+
+    this.editForm = {
+      personal: { ...currentProfile.personal },
+      links: { ...currentProfile.links },
+    };
+
+    this.editing.set(true);
+    this.message.set('');
+  }
+
+  cancelEditing(): void {
+    this.editForm = {};
+    this.editing.set(false);
+    this.message.set('');
+  }
+
+  async onUpdateProfile(): Promise<void> {
+    this.savingProfile.set(true);
+    this.message.set('');
+
+    const personal = this.editForm.personal;
+
+    if (!personal?.firstName?.trim() ||
+      !personal.lastName?.trim() ||
+      !personal.email?.trim()) {
+      this.message.set('First name, last name and email are required.');
+      this.savingProfile.set(false);
+      return;
+    }
+
+    const updates: ProfileUpdate = {
+      ...this.editForm,
+      personal: {
+        ...personal,
+        fullName: [
+          personal.firstName.trim(),
+          personal.lastName.trim(),
+        ].join(' '),
+      },
+    };
+
+    try {
+      const response = await updateProfile(updates);
+
+      if (!response.success) {
+        this.message.set(response.error);
+        return;
+      }
+
+      this.profile.set(response.data);
+      this.editForm = {};
+      this.editing.set(false);
+      this.message.set('Profile updated successfully.');
+    } catch {
+      this.message.set('Unable to update profile.');
     } finally {
       this.savingProfile.set(false);
     }
