@@ -10,6 +10,8 @@ import type { UserProfile } from '../core/models/profile.types';
 import type { CreateProfileInput } from '../features/profile/profile.service';
 import type { ProfileUpdate } from '../features/profile/profile.repository';
 import { WorkExperienceSectionComponent } from '../features/profile/components/work-experience-section.component';
+import { EducationSectionComponent } from '../features/profile/components/education-section.component';
+import type { Education } from '../core/models/profile.types';
 
 import {
   createProfile,
@@ -24,6 +26,7 @@ import {
   imports: [
     FormsModule,
     WorkExperienceSectionComponent,
+    EducationSectionComponent,
   ],
   template: `
         <main class="popup">
@@ -211,6 +214,10 @@ import {
     <app-work-experience-section
     [experiences]="profile()!.workExperience"
     (experiencesChange)="onWorkExperienceChange($event)"
+/>
+<app-education-section
+    [education]="profile()!.education"
+    (educationChange)="onEducationChange($event)"
 />
                 </section>
             } @else {
@@ -622,6 +629,26 @@ export class AppComponent implements OnInit {
       this.message.set('Work experience saved successfully.');
     } catch {
       this.message.set('Unable to save work experience.');
+    } finally {
+      this.savingProfile.set(false);
+    }
+  }
+  async onEducationChange(education: Education[]): Promise<void> {
+    this.savingProfile.set(true);
+    this.message.set('');
+
+    try {
+      const response = await updateProfile({ education });
+
+      if (!response.success) {
+        this.message.set(response.error);
+        return;
+      }
+
+      this.profile.set(response.data);
+      this.message.set('Education saved successfully.');
+    } catch {
+      this.message.set('Unable to save education.');
     } finally {
       this.savingProfile.set(false);
     }
