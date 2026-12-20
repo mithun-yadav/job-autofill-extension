@@ -1,0 +1,20 @@
+
+export type FieldSemanticType =
+    | 'FULL_NAME'
+    | 'FIRST_NAME'
+    | 'LAST_NAME'
+    | 'EMAIL'
+    | 'PHONE'
+    | 'LOCATION'
+    | 'ADDRESS'
+    | 'LINKEDIN_URL'
+    | 'GITHUB_URL'
+    | 'PORTFOLIO_URL'
+    | 'CURRENT_COMPANY'
+    | 'CURRENT_JOB_TITLE'
+    | 'YEARS_OF_EXPERIENCE'
+    | 'SALARY_EXPECTATION'
+    | 'NOTICE_PERIOD'
+    | 'RESUME_UPLOAD'
+    | 'COVER_LETTER'
+    | 'UNKNOWN';

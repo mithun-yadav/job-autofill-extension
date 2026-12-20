@@ -18,8 +18,11 @@
     "@analogjs/vite-plugin-angular": "^3.2.0",
     "@angular/build": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
+    "@types/chrome": "^0.3.10",
+    "jsdom": "^31.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.1.5",
+    "vitest": "^5.1.2",
     "web-ext": "^10.5.0",
     "wxt": "^0.21.3"
   },
