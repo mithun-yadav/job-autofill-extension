@@ -1,10 +1,9 @@
-
 import 'zone.js';
 import './style.css';
 
 import { bootstrapApplication } from '@angular/platform-browser';
-import { DocumentManagementComponent } from '../../src/features/documents/components/document-management.component';
+import { OptionsDashboardComponent } from '../../src/app/components/options-dashboard.component';
 
-bootstrapApplication(DocumentManagementComponent).catch((error: unknown) => {
+bootstrapApplication(OptionsDashboardComponent).catch((error: unknown) => {
     console.error('Options page bootstrap failed:', error);
 });

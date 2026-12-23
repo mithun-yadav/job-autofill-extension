@@ -10,7 +10,12 @@ function createAngularPlugins() {
 
 export default defineConfig({
     manifest: {
+        name: 'Job Autofill Assistant',
+        description: 'Manage your job application profile, documents and reusable answers.',
         permissions: ['storage'],
+        options_ui: {
+            open_in_tab: true,
+        },
     },
     hooks: {
         'vite:build:extendConfig': (entrypoints, viteConfig) => {

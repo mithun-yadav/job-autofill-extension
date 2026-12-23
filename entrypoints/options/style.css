@@ -1,12 +1,17 @@
 :root {
     font-family: Arial, sans-serif;
     color: #1f2937;
-    background: #f3f4f6;
+    background: #f8fafc;
+}
+
+* {
+    box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    padding: 32px;
+    min-width: 800px;
+    min-height: 100vh;
 }
 
 app-document-management {
