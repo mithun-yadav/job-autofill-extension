@@ -14,7 +14,11 @@ export default defineConfig({
     },
     hooks: {
         'vite:build:extendConfig': (entrypoints, viteConfig) => {
-            if (entrypoints.some((entry) => entry.type === 'popup')) {
+            if (
+                entrypoints.some(
+                    (entry) => entry.type === 'popup' || entry.type === 'options',
+                )
+            ) {
                 viteConfig.plugins ??= [];
                 viteConfig.plugins.unshift(...createAngularPlugins());
             }

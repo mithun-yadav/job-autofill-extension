@@ -18,6 +18,7 @@
     },
     "include": [
         "src/**/*.ts",
-        "entrypoints/popup/**/*.ts"
+        "entrypoints/popup/**/*.ts",
+        "entrypoints/options/**/*.ts"
     ]
 }

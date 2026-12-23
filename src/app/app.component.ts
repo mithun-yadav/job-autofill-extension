@@ -12,6 +12,7 @@ import type { ProfileUpdate } from '../features/profile/profile.repository';
 import { WorkExperienceSectionComponent } from '../features/profile/components/work-experience-section.component';
 import { EducationSectionComponent } from '../features/profile/components/education-section.component';
 import type { Education } from '../core/models/profile.types';
+import { DocumentManagementComponent } from '../features/documents/components/document-management.component';
 
 import {
   createProfile,
@@ -27,11 +28,18 @@ import {
     FormsModule,
     WorkExperienceSectionComponent,
     EducationSectionComponent,
+    DocumentManagementComponent,
   ],
   template: `
         <main class="popup">
             <h1>Job Autofill</h1>
             <p>Your job application assistant.</p>
+            <button
+    type="button"
+    (click)="openDocumentManager()"
+>
+    Open Document Manager
+</button>
 
             @if (loadingProfile()) {
                 <p>Loading profile...</p>
@@ -313,7 +321,6 @@ import {
                     </form>
                 </section>
             }
-
             @if (message()) {
                 <p class="message">{{ message() }}</p>
             }
@@ -419,6 +426,10 @@ export class AppComponent implements OnInit {
 
   profile = signal<UserProfile | null>(null);
   message = signal('');
+
+  openDocumentManager(): void {
+    void chrome.runtime.openOptionsPage();
+  }
 
   form: CreateProfileInput = {
     personal: {
