@@ -1,9 +1,18 @@
-
 import type {
     MessageRequest,
     MessageResponse,
     MessageResponseMap,
 } from './message.types';
+
+import { getAutofillContext } from '../../features/autofill/autofill-context.message.service';
+
+import { detectFormFields } from '../../features/autofill/field-detection/field-detector.service';
+import { groupDetectedFields } from '../../features/autofill/field-detection/field-grouping.service';
+import { classifyFieldGroups } from '../../features/autofill/field-detection/field-classifier.service';
+
+import { matchFieldGroups } from '../../features/autofill/matching/matching-engine.service';
+
+import { buildAutofillReviewData } from '../../features/autofill/autofill-review.service';
 
 type ContentHandlerMap = {
     [K in keyof MessageResponseMap]: (
@@ -12,10 +21,44 @@ type ContentHandlerMap = {
 };
 
 const handlers: ContentHandlerMap = {
-    START_AUTOFILL: async () => ({
-        success: false,
-        error: 'Autofill engine is not implemented yet',
-    }),
+    START_AUTOFILL: async () => {
+        const contextResponse = await getAutofillContext();
+
+        if (!contextResponse.success) {
+            return {
+                success: false,
+                error: contextResponse.error,
+            };
+        }
+
+        const context = contextResponse.data;
+
+        const detectedFields = detectFormFields();
+
+        const groups = groupDetectedFields(detectedFields);
+
+        const classifications = classifyFieldGroups(groups);
+
+        const matchingResult = matchFieldGroups({
+            groups,
+            classifications,
+            profile: context.profile,
+            answerCategories: context.answerCategories,
+        });
+
+        const reviewData = buildAutofillReviewData(
+            groups,
+            classifications,
+            matchingResult,
+            document.title,
+            window.location.href,
+        );
+
+        return {
+            success: true,
+            data: reviewData,
+        };
+    },
 
     GET_AUTOFILL_STATUS: async () => ({
         success: true,

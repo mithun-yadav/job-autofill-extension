@@ -13,6 +13,7 @@ import { WorkExperienceSectionComponent } from '../features/profile/components/w
 import { EducationSectionComponent } from '../features/profile/components/education-section.component';
 import type { Education } from '../core/models/profile.types';
 import { DocumentManagementComponent } from '../features/documents/components/document-management.component';
+import type { AutofillReviewData } from '../features/autofill/autofill-review.types';
 
 import {
   createProfile,
@@ -321,6 +322,91 @@ import {
                     </form>
                 </section>
             }
+                @if (reviewData(); as review) {
+    <section class="review-panel">
+        <h2>Application Review</h2>
+
+        <p><strong>Page:</strong> {{ review.pageTitle }}</p>
+
+        <p class="page-url">{{ review.pageUrl }}</p>
+
+        <div class="review-summary">
+            <p>Total fields: {{ review.summary.total }}</p>
+            <p>Matched: {{ review.summary.matched }}</p>
+            <p>Needs review: {{ review.summary.multipleMatches }}</p>
+            <p>Unmatched: {{ review.summary.noMatch }}</p>
+        </div>
+
+        @if (review.items.length === 0) {
+            <p>No supported application fields detected.</p>
+        }
+
+        @for (item of review.items; track item.id) {
+            <article class="review-item">
+                <h3>{{ item.question }}</h3>
+
+                <p>
+                    <strong>Type:</strong>
+                    {{ item.semanticType }}
+                </p>
+
+                <p>
+                    <strong>Status:</strong>
+                    {{ item.status }}
+                </p>
+
+                <p>
+                    <strong>Classification confidence:</strong>
+                    {{ (item.classificationConfidence * 100).toFixed(0) }}%
+                </p>
+
+                @if (item.fields.length > 0) {
+                    <div class="detected-fields">
+                        <strong>Detected fields:</strong>
+
+                        @for (field of item.fields; track field.id) {
+                            <p>
+                                {{ field.label || field.placeholder || 'Unlabelled field' }}
+                                @if (field.required) {
+                                    <span class="required">*</span>
+                                }
+                            </p>
+                        }
+                    </div>
+                }
+
+                @if (item.candidates.length > 0) {
+                    <div class="candidate-list">
+                        <strong>Available answers:</strong>
+
+                        @for (candidate of item.candidates; track candidate.id) {
+                            <div class="candidate">
+                                @if (candidate.id === item.suggestedCandidateId) {
+                                    <span class="suggested-label">Suggested answer</span>
+                                }
+
+                                <p>{{ candidate.value }}</p>
+
+                                <small>
+                                    Source: {{ candidate.source }}
+                                    · Confidence: {{ (candidate.confidence * 100).toFixed(0) }}%
+                                </small>
+                            </div>
+                        }
+                    </div>
+                } @else {
+                    <p class="no-match">
+                        No matching answer found. Manual input required.
+                    </p>
+                }
+
+                @if (item.reason) {
+                    <p class="match-reason">{{ item.reason }}</p>
+                }
+            </article>
+        }
+    </section>
+}
             @if (message()) {
                 <p class="message">{{ message() }}</p>
             }
@@ -328,12 +414,14 @@ import {
     `,
   styles: `
         .popup {
-            width: 360px;
-            min-height: 200px;
-            padding: 24px;
-            font-family: Arial, sans-serif;
-            box-sizing: border-box;
-        }
+    width: 360px;
+    min-height: 200px;
+    max-height: 600px;
+    overflow-y: auto;
+    padding: 24px;
+    font-family: Arial, sans-serif;
+    box-sizing: border-box;
+}
 
         h1 {
             margin: 0 0 8px;
@@ -416,6 +504,80 @@ import {
     color: #991b1b;
     font-size: 13px;
 }
+    .review-panel {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 2px solid #e5e7eb;
+}
+
+.page-url {
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.review-summary {
+    padding: 10px;
+    background: #f1f5f9;
+    border-radius: 6px;
+}
+
+.review-summary p {
+    margin: 4px 0;
+    font-size: 12px;
+}
+
+.review-item {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+}
+
+.review-item h3 {
+    margin-top: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.review-item p {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.candidate {
+    margin-top: 8px;
+    padding: 9px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+}
+
+.candidate p {
+    color: #111827;
+    white-space: pre-wrap;
+}
+
+.candidate small {
+    color: #64748b;
+}
+
+.suggested-label {
+    color: #15803d;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.no-match {
+    color: #b45309;
+}
+
+.match-reason {
+    font-style: italic;
+}
+
+.required {
+    color: #dc2626;
+}
     `,
 })
 export class AppComponent implements OnInit {
@@ -423,6 +585,7 @@ export class AppComponent implements OnInit {
   savingProfile = signal(false);
   editing = signal(false);
   confirmDelete = signal(false);
+  reviewData = signal<AutofillReviewData | null>(null);
 
   profile = signal<UserProfile | null>(null);
   message = signal('');
@@ -602,7 +765,8 @@ export class AppComponent implements OnInit {
   }
 
   async startAutofill(): Promise<void> {
-    this.message.set('');
+    this.message.set('Analyzing application form...');
+    this.reviewData.set(null);
 
     try {
       const response = await sendMessage('START_AUTOFILL', undefined);
@@ -612,8 +776,15 @@ export class AppComponent implements OnInit {
         return;
       }
 
+      this.reviewData.set(response.data);
+
+      const { summary } = response.data;
+
       this.message.set(
-        `Filled: ${response.data.filledFields}, Skipped: ${response.data.skippedFields}`,
+        `Analysis complete. ${summary.total} fields detected, ` +
+        `${summary.matched} matched, ` +
+        `${summary.multipleMatches} need review, ` +
+        `${summary.noMatch} unmatched.`,
       );
     } catch {
       this.message.set('Unable to communicate with the extension.');

@@ -3,6 +3,7 @@ export type MessageType =
     | 'START_AUTOFILL'
     | 'GET_AUTOFILL_STATUS'
     | 'AUTOFILL_COMPLETED';
+import type { AutofillReviewData } from '../../features/autofill/autofill-review.types';
 
 
 export interface MessagePayloadMap {
@@ -43,13 +44,15 @@ export type RequestMessageType = Exclude<
 >;
 
 export interface MessageResponseMap {
-    START_AUTOFILL: {
-        filledFields: number;
-        skippedFields: number;
-    };
+    START_AUTOFILL: AutofillReviewData;
 
     GET_AUTOFILL_STATUS: {
-        status: 'IDLE' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+        status:
+        | 'IDLE'
+        | 'RUNNING'
+        | 'CONTEXT_READY'
+        | 'COMPLETED'
+        | 'FAILED';
     };
 }
 
