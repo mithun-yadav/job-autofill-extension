@@ -71,6 +71,134 @@ describe('AnswerBankServiceImpl', () => {
             expect(result!.answers).toHaveLength(1);
             expect(result!.answers[0]!.text).toBe('My saved answer');
         });
+
+        it('should reject a future schema version without overwriting stored data', async () => {
+            storedData = {
+                schemaVersion: 2,
+                categories: [],
+            };
+
+            await expect(service.initialize()).rejects.toThrow(
+                'Unsupported Answer Bank schema version',
+            );
+
+            expect(storedData!.schemaVersion).toBe(2);
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        it('should reject malformed stored category data without overwriting it', async () => {
+            storedData = {
+                schemaVersion: 1,
+                categories: null,
+            } as unknown as AnswerBankData;
+
+            await expect(service.initialize()).rejects.toThrow(
+                'Invalid Answer Bank data',
+            );
+
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        it('should reject a future schema version with an unknown payload shape without overwriting it', async () => {
+            storedData = {
+                schemaVersion: 2,
+                categories: 'future-format',
+            } as unknown as AnswerBankData;
+
+            await expect(service.initialize()).rejects.toThrow(
+                'Unsupported Answer Bank schema version: 2',
+            );
+
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        it.each([false, 0, ''])(
+            'should reject falsy malformed stored value (%j) without overwriting it',
+            async (corruptedValue) => {
+                storedData = corruptedValue as unknown as AnswerBankData;
+
+                await expect(service.initialize()).rejects.toThrow(
+                    'Invalid Answer Bank data',
+                );
+
+                expect(repository.save).not.toHaveBeenCalled();
+            },
+        );
+
+        it('should reject stored data with a disabled preferred answer', async () => {
+            storedData = {
+                schemaVersion: 1,
+                categories: [
+                    {
+                        id: 'cat-1',
+                        name: 'Custom',
+                        description: '',
+                        type: 'CUSTOM',
+                        matchingKeywords: [],
+                        answers: [
+                            {
+                                id: 'ans-1',
+                                text: 'Answer',
+                                isPreferred: true,
+                                isEnabled: false,
+                                createdAt: '2026-01-01T00:00:00.000Z',
+                                updatedAt: '2026-01-01T00:00:00.000Z',
+                            },
+                        ],
+                        createdAt: '2026-01-01T00:00:00.000Z',
+                        updatedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                ],
+            };
+
+            await expect(service.initialize()).rejects.toThrow(
+                'Invalid Answer Bank data',
+            );
+
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
+        it('should reject stored data with multiple preferred answers in a category', async () => {
+            storedData = {
+                schemaVersion: 1,
+                categories: [
+                    {
+                        id: 'cat-1',
+                        name: 'Custom',
+                        description: '',
+                        type: 'CUSTOM',
+                        matchingKeywords: [],
+                        answers: [
+                            {
+                                id: 'ans-1',
+                                text: 'First',
+                                isPreferred: true,
+                                isEnabled: true,
+                                createdAt: '2026-01-01T00:00:00.000Z',
+                                updatedAt: '2026-01-01T00:00:00.000Z',
+                            },
+                            {
+                                id: 'ans-2',
+                                text: 'Second',
+                                isPreferred: true,
+                                isEnabled: true,
+                                createdAt: '2026-01-01T00:00:00.000Z',
+                                updatedAt: '2026-01-01T00:00:00.000Z',
+                            },
+                        ],
+                        createdAt: '2026-01-01T00:00:00.000Z',
+                        updatedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                ],
+            };
+
+            await expect(service.initialize()).rejects.toThrow(
+                'Invalid Answer Bank data',
+            );
+
+            expect(repository.save).not.toHaveBeenCalled();
+        });
+
     });
 
     describe('category management', () => {
@@ -124,10 +252,12 @@ describe('AnswerBankServiceImpl', () => {
             ).rejects.toThrow('cannot be renamed');
         });
 
-        it('should delete custom categories', async () => {
+        it('should delete custom categories and their associated answers', async () => {
             const category = await service.createCategory({
                 name: 'Temporary Category',
             });
+
+            await service.addAnswer(category.id, 'Associated answer');
 
             await service.deleteCategory(category.id);
 
@@ -167,6 +297,46 @@ describe('AnswerBankServiceImpl', () => {
                 ),
             ).toBe(true);
         });
+
+        it('should preserve a category rename during concurrent category creation', async () => {
+            const category = await service.createCategory({
+                name: 'Old Category',
+            });
+
+            const [renamed, created] = await Promise.all([
+                service.renameCategory(category.id, 'New Category'),
+                service.createCategory({ name: 'Another Category' }),
+            ]);
+
+            expect(renamed.name).toBe('New Category');
+            expect(
+                storedData!.categories.some(
+                    (item) => item.id === category.id && item.name === 'New Category',
+                ),
+            ).toBe(true);
+            expect(
+                storedData!.categories.some((item) => item.id === created.id),
+            ).toBe(true);
+        });
+
+        it('should preserve category deletion during concurrent category creation', async () => {
+            const category = await service.createCategory({
+                name: 'Temporary Category',
+            });
+
+            const [, created] = await Promise.all([
+                service.deleteCategory(category.id),
+                service.createCategory({ name: 'Another Category' }),
+            ]);
+
+            expect(
+                storedData!.categories.some((item) => item.id === category.id),
+            ).toBe(false);
+            expect(
+                storedData!.categories.some((item) => item.id === created.id),
+            ).toBe(true);
+        });
+
     });
 
     describe('answer management', () => {
@@ -251,6 +421,66 @@ describe('AnswerBankServiceImpl', () => {
                 savedCategory.answers.map((answer) => answer.id),
             ).toContain(second.id);
         });
+
+        it('should preserve an answer update during concurrent answer creation', async () => {
+            const categories = await service.getCategories();
+            const categoryId = categories[0]!.id;
+
+            const answer = await service.addAnswer(categoryId, 'Original answer');
+
+            const [, created] = await Promise.all([
+                service.updateAnswer(categoryId, answer.id, 'Updated answer'),
+                service.addAnswer(categoryId, 'Another answer'),
+            ]);
+
+            const savedAnswers = storedData!.categories.find(
+                (item) => item.id === categoryId,
+            )!.answers;
+
+            expect(
+                savedAnswers.find((item) => item.id === answer.id)!.text,
+            ).toBe('Updated answer');
+
+            expect(savedAnswers.some((item) => item.id === created.id)).toBe(true);
+        });
+
+        it('should preserve answer deletion during concurrent answer creation', async () => {
+            const categories = await service.getCategories();
+            const categoryId = categories[0]!.id;
+
+            const answer = await service.addAnswer(categoryId, 'Temporary answer');
+
+            const [, created] = await Promise.all([
+                service.deleteAnswer(categoryId, answer.id),
+                service.addAnswer(categoryId, 'Another answer'),
+            ]);
+
+            const savedAnswers = storedData!.categories.find(
+                (item) => item.id === categoryId,
+            )!.answers;
+
+            expect(savedAnswers.some((item) => item.id === answer.id)).toBe(false);
+            expect(savedAnswers.some((item) => item.id === created.id)).toBe(true);
+        });
+
+        it('should serialize concurrent answer enable and disable operations', async () => {
+            const categories = await service.getCategories();
+            const categoryId = categories[0]!.id;
+
+            const answer = await service.addAnswer(categoryId, 'Test answer');
+
+            await Promise.all([
+                service.setAnswerEnabled(categoryId, answer.id, false),
+                service.setAnswerEnabled(categoryId, answer.id, true),
+            ]);
+
+            const savedAnswer = storedData!.categories[0]!.answers.find(
+                (item) => item.id === answer.id,
+            )!;
+
+            expect(savedAnswer.isEnabled).toBe(true);
+        });
+
     });
 
     describe('preferred answer rules', () => {
