@@ -14,14 +14,21 @@ export async function routeToActiveTab<K extends RequestMessageType>(
             lastFocusedWindow: true,
         });
 
+        console.log('[Autofill Debug] Active tab:', {
+            id: activeTab?.id,
+            url: activeTab?.url,
+        });
+
         if (activeTab?.id === undefined) {
             throw new Error('No active browser tab found');
         }
 
+        console.log('[Autofill Debug] Sending message:', message.type);
         const response = await chrome.tabs.sendMessage(
             activeTab.id,
             message,
         );
+        console.log('[Autofill Debug] Received response:', response);
 
         if (!response) {
             throw new Error('No response received from content script');

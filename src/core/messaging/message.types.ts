@@ -1,23 +1,41 @@
 
+import type { AutofillReviewData } from '../../features/autofill/autofill-review.types';
+
 export type MessageType =
     | 'START_AUTOFILL'
     | 'GET_AUTOFILL_STATUS'
+    | 'APPLY_AUTOFILL'
     | 'AUTOFILL_COMPLETED';
-import type { AutofillReviewData } from '../../features/autofill/autofill-review.types';
 
+export interface ApplyAutofillField {
+    fieldId: string;
+    value: string;
+    checked?: boolean;
+}
+
+export interface ApplyAutofillPayload {
+    fields: ApplyAutofillField[];
+}
+
+export interface ApplyAutofillResult {
+    filledFields: number;
+    skippedFields: number;
+    results: {
+        fieldId: string;
+        status: 'FILLED' | 'SKIPPED';
+        reason?: string;
+    }[];
+}
 
 export interface MessagePayloadMap {
     START_AUTOFILL: undefined;
-
     GET_AUTOFILL_STATUS: undefined;
-
+    APPLY_AUTOFILL: ApplyAutofillPayload;
     AUTOFILL_COMPLETED: {
         filledFields: number;
         skippedFields: number;
     };
 }
-
-
 
 export type ExtensionMessage = {
     [K in MessageType]: {
@@ -25,7 +43,6 @@ export type ExtensionMessage = {
         payload: MessagePayloadMap[K];
     };
 }[MessageType];
-
 
 export type MessageResponse<T = undefined> =
     | {
@@ -36,7 +53,6 @@ export type MessageResponse<T = undefined> =
         success: false;
         error: string;
     };
-
 
 export type RequestMessageType = Exclude<
     MessageType,
@@ -54,12 +70,13 @@ export interface MessageResponseMap {
         | 'COMPLETED'
         | 'FAILED';
     };
+
+    APPLY_AUTOFILL: ApplyAutofillResult;
 }
 
 export type MessageResponseFor<
     K extends RequestMessageType
 > = MessageResponse<MessageResponseMap[K]>;
-
 
 export type MessageRequest = {
     [K in RequestMessageType]: {

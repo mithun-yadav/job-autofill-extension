@@ -7,15 +7,22 @@ export function registerMessageHandlers(): void {
             if (!isExtensionMessage(message)) {
                 return false;
             }
+            console.log('[Autofill Debug] Message validation:', isExtensionMessage(message));
 
             // Only process requests originating outside a webpage.
             // Content-script events will be handled separately.
+            console.log('[Autofill Debug] Background received message:', {
+                message,
+                senderUrl: sender.url,
+                senderTab: sender.tab?.id,
+            });
             if (sender.tab) {
                 return false;
             }
 
             switch (message.type) {
                 case 'START_AUTOFILL':
+                case 'APPLY_AUTOFILL':
                 case 'GET_AUTOFILL_STATUS': {
                     routeToActiveTab(message)
                         .then(sendResponse)

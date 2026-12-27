@@ -14,6 +14,14 @@ import { matchFieldGroups } from '../../features/autofill/matching/matching-engi
 
 import { buildAutofillReviewData } from '../../features/autofill/autofill-review.service';
 
+import {
+    fillTextField,
+} from '../../features/autofill/autofill-execution.service';
+import {
+    registerDetectedFields,
+    getDetectedFieldElement,
+} from '../../features/autofill/field-detection/detected-field.registry';
+
 type ContentHandlerMap = {
     [K in keyof MessageResponseMap]: (
         payload: Extract<MessageRequest, { type: K }>['payload'],
@@ -34,6 +42,7 @@ const handlers: ContentHandlerMap = {
         const context = contextResponse.data;
 
         const detectedFields = detectFormFields();
+        registerDetectedFields(detectedFields);
 
         const groups = groupDetectedFields(detectedFields);
 
@@ -60,6 +69,42 @@ const handlers: ContentHandlerMap = {
         };
     },
 
+    APPLY_AUTOFILL: async (payload) => {
+        const results = payload.fields.map((field) => {
+            const element = getDetectedFieldElement(field.fieldId);
+
+            if (!element) {
+                return {
+                    fieldId: field.fieldId,
+                    status: 'SKIPPED' as const,
+                    reason: 'Field was not found or is no longer available',
+                };
+            }
+
+            const result = fillTextField(element, field.value);
+
+            return {
+                fieldId: field.fieldId,
+                ...result,
+            };
+        });
+
+        const filledFields = results.filter(
+            (result) => result.status === 'FILLED',
+        ).length;
+
+        const skippedFields = results.length - filledFields;
+
+        return {
+            success: true,
+            data: {
+                filledFields,
+                skippedFields,
+                results,
+            },
+        };
+    },
+
     GET_AUTOFILL_STATUS: async () => ({
         success: true,
         data: {
@@ -83,24 +128,36 @@ export function registerContentMessageHandlers(): void {
 
             if (
                 request.type !== 'START_AUTOFILL' &&
-                request.type !== 'GET_AUTOFILL_STATUS'
+                request.type !== 'GET_AUTOFILL_STATUS' &&
+                request.type !== 'APPLY_AUTOFILL'
             ) {
                 return false;
             }
 
-            const handler = handlers[request.type];
+            const handleRequest = async (): Promise<void> => {
+                switch (request.type) {
+                    case 'START_AUTOFILL':
+                        sendResponse(await handlers.START_AUTOFILL(undefined));
+                        break;
 
-            handler(request.payload)
-                .then(sendResponse)
-                .catch((error: unknown) => {
-                    sendResponse({
-                        success: false,
-                        error:
-                            error instanceof Error
-                                ? error.message
-                                : 'Content script handler failed',
-                    });
+                    case 'GET_AUTOFILL_STATUS':
+                        sendResponse(await handlers.GET_AUTOFILL_STATUS(undefined));
+                        break;
+
+                    case 'APPLY_AUTOFILL':
+                        sendResponse(await handlers.APPLY_AUTOFILL(request.payload));
+                        break;
+                }
+            };
+
+            handleRequest().catch((error: unknown) => {
+                sendResponse({
+                    success: false,
+                    error: error instanceof Error
+                        ? error.message
+                        : 'Content script handler failed',
                 });
+            });
 
             return true;
         },
